@@ -22,7 +22,7 @@ and the total fuel cost at 10 miles per gallon."
 2. **Request 4, the same trip again.** "Zero external calls, it comes from the cache, a few milliseconds."
 3. **Request 6, the map.** Open Preview, or paste `map_url` in the browser. Show the route, the stop
    markers and the summary panel.
-4. **Request 2, Chicago to Houston as a POST with JSON.** Quick look.
+4. **Request 2, Chicago to Houston as a POST.** "POST takes a form body or raw JSON, whichever the client sends."
 5. **Request 7 or 8.** "Bad input gets a clear 400."
 
 ## 1:40 to 4:00, code overview
@@ -43,10 +43,10 @@ and the total fuel cost at 10 miles per gallon."
    enough to finish. Otherwise fill up and go to the cheapest station in reach. This is optimal for a
    fixed route, and my tests check it against an exact dynamic program on random cases."
 6. `services/trip.py` and `views.py`: "This ties it together and shapes the JSON. Same endpoint for
-   GET and POST, and the map view reuses the cached route."
+   GET and POST (form or JSON body), and the map view reuses the cached route."
 
 ## 4:00 to 4:30, wrap up
 
 "Assumptions: the truck starts with a full tank, stations are placed at their city centre, and the
-search corridor widens automatically if there's a gap. There are 17 tests, with OSRM mocked. Thanks
+search corridor widens automatically if there's a gap. There are 19 tests, with OSRM mocked. Thanks
 for watching."

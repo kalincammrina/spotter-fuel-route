@@ -31,6 +31,9 @@ http://127.0.0.1:8000/api/route/map/?start=Los Angeles, CA&finish=New York, NY
 
 Run the tests with `python manage.py test fuelroute`.
 
+In Postman, choose Import and pick `postman/spotter-fuel-route.postman_collection.json`, or
+`postman/spotter-fuel-route.openapi.yaml` if your Postman version won't import the collection.
+
 ## API
 
 ### `GET /api/route/` or `POST /api/route/`
@@ -42,9 +45,12 @@ Run the tests with `python manage.py test fuelroute`.
 | `corridor_miles` | no | `10` | how far from the route a station may be (default 10, max 50) |
 | `include_geometry` | no | `false` | leave out the route line to make the response smaller |
 
-POST takes the same fields as JSON:
+POST takes the same fields in any of Postman's body formats: x-www-form-urlencoded,
+form-data or raw JSON (with any Content-Type). Fields left out of the body are read from the
+query string.
 
 ```bash
+curl -X POST http://127.0.0.1:8000/api/route/ -d "start=Chicago, IL" -d "finish=Houston, TX"
 curl -X POST http://127.0.0.1:8000/api/route/ \
   -H "Content-Type: application/json" \
   -d '{"start": "Chicago, IL", "finish": "Houston, TX"}'
@@ -146,7 +152,7 @@ fuelroute/
   services/trip.py               ties it together, builds the response
   views.py, urls.py, templates/  JSON API and map page
   tests/                         optimizer, geocoding and API tests (OSRM mocked)
-postman/                         Postman collection
+postman/                         Postman collection and OpenAPI file (either imports into Postman)
 data/                            price file and US city list
 ```
 

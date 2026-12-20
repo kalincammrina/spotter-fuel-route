@@ -1,0 +1,63 @@
+openapi: 3.0.3
+info:
+  title: Spotter fuel route API
+  version: 1.0.0
+  description: >
+    Cheapest fuel stops along a US driving route for a vehicle with a 500 mile
+    range at 10 mpg. Postman can import this file (Import > select file) if you
+    prefer it to the collection JSON.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/route/:
+    get:
+      summary: Plan a trip (query parameters)
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, example: "Los Angeles, CA"}}
+        - {name: finish, in: query, required: true, schema: {type: string, example: "New York, NY"}}
+        - {name: corridor_miles, in: query, required: false, schema: {type: number, example: 10}}
+        - {name: include_geometry, in: query, required: false, schema: {type: boolean, example: true}}
+      responses:
+        "200": {description: Route, fuel stops and total fuel cost}
+        "400": {description: Missing or invalid input, or a location outside the USA}
+        "422": {description: No route, or no station close enough to cover a gap}
+        "502": {description: Routing service unavailable}
+    post:
+      summary: Plan a trip (form or JSON body)
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required: [start, finish]
+              properties:
+                start: {type: string, example: "Chicago, IL"}
+                finish: {type: string, example: "Houston, TX"}
+                corridor_miles: {type: number}
+                include_geometry: {type: boolean}
+          application/json:
+            schema:
+              type: object
+              required: [start, finish]
+              properties:
+                start: {type: string, example: "Chicago, IL"}
+                finish: {type: string, example: "Houston, TX"}
+                corridor_miles: {type: number}
+                include_geometry: {type: boolean}
+      responses:
+        "200": {description: Route, fuel stops and total fuel cost}
+        "400": {description: Missing or invalid input}
+  /api/route/map/:
+    get:
+      summary: The same plan drawn on an HTML map
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, example: "Los Angeles, CA"}}
+        - {name: finish, in: query, required: true, schema: {type: string, example: "New York, NY"}}
+      responses:
+        "200": {description: HTML page}
+  /health/:
+    get:
+      summary: Health check
+      responses:
+        "200": {description: OK}

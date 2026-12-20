@@ -22,17 +22,36 @@ class BadRequest(Exception):
 PLAN_ERRORS = (BadRequest, LocationError, RoutingError, TripError)
 
 
+def _post_data(request):
+    """A POST body may be JSON, form-data or x-www-form-urlencoded (Postman's other body tabs)."""
+    content_type = request.content_type or ""
+    if content_type in ("multipart/form-data", "application/x-www-form-urlencoded"):
+        return request.POST
+    raw = request.body.strip()
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        raise BadRequest(
+            "Request body must be JSON such as "
+            '{"start": "Chicago, IL", "finish": "Denver, CO"}, or form fields start and finish'
+        )
+    if not isinstance(data, dict):
+        raise BadRequest("Request body must be a JSON object")
+    return data
+
+
 def _params(request):
-    """Accept query parameters (GET) or a JSON body (POST)."""
+    """Read start/finish from the query string (GET) or the body (POST).
+
+    For POST, any field missing from the body is also looked up in the query
+    string, so a POST with only Params filled in works too.
+    """
+    data = request.GET
     if request.method == "POST":
-        try:
-            data = json.loads(request.body or b"{}")
-        except json.JSONDecodeError:
-            raise BadRequest("Request body must be valid JSON")
-        if not isinstance(data, dict):
-            raise BadRequest("Request body must be a JSON object")
-    else:
-        data = request.GET
+        body = _post_data(request)
+        data = {**request.GET.dict(), **{k: body.get(k) for k in body}}
     start = data.get("start")
     finish = data.get("finish") or data.get("end")
     if not start or not finish:

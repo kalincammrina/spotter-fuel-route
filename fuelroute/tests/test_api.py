@@ -129,3 +129,36 @@ class NominatimFallbackTests(DataTestCase):
         self.assertEqual(g.call_count, 1)  # second lookup is cached
         self.assertEqual(loc.source, "nominatim")
         self.assertEqual(again.lat, loc.lat)
+
+
+class PostBodyFormatTests(DataTestCase):
+    """Postman can send a body as raw JSON (any Content-Type), form-data or urlencoded."""
+
+    def setUp(self):
+        super().setUp()
+        self.route = fake_route([("Dallas", "TX"), ("Waco", "TX"), ("Austin", "TX")])
+
+    def post(self, *args, **kwargs):
+        with mock.patch.object(routing, "fetch_osrm_route", return_value=self.route):
+            return self.client.post(*args, **kwargs)
+
+    def test_formats(self):
+        body = {"start": "Dallas, TX", "finish": "Austin, TX"}
+        cases = {
+            "json": self.post("/api/route/", body, content_type="application/json"),
+            "json-as-text": self.post("/api/route/", '{"start": "Dallas, TX", "finish": "Austin, TX"}',
+                                      content_type="text/plain"),
+            "json-charset": self.post("/api/route/", body, content_type="application/json; charset=utf-8"),
+            "form-data": self.post("/api/route/", body),
+            "urlencoded": self.post("/api/route/", "start=Dallas%2C+TX&finish=Austin%2C+TX",
+                                    content_type="application/x-www-form-urlencoded"),
+            "query-only": self.post("/api/route/?start=Dallas,%20TX&finish=Austin,%20TX"),
+        }
+        for name, resp in cases.items():
+            self.assertEqual(resp.status_code, 200, (name, resp.content[:200]))
+            self.assertEqual(resp.json()["finish"]["label"], "Austin, TX", name)
+
+    def test_bad_json_message(self):
+        r = self.post("/api/route/", "{start: Dallas}", content_type="application/json")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("form fields", r.json()["error"])

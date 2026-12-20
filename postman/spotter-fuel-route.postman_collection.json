@@ -60,15 +60,10 @@
       ]
     },
     {
-      "name": "2. Chicago to Houston (POST JSON)",
+      "name": "2. Chicago to Houston (POST form)",
       "request": {
         "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "header": [],
         "url": {
           "raw": "{{base_url}}/api/route/",
           "host": [
@@ -79,15 +74,26 @@
             "route"
           ]
         },
-        "description": "Same API with a JSON body and no route line.",
+        "description": "Same API with a JSON body and no route line. Body sent as x-www-form-urlencoded; raw JSON works too.",
         "body": {
-          "mode": "raw",
-          "raw": "{\n  \"start\": \"Chicago, IL\",\n  \"finish\": \"Houston, TX\",\n  \"include_geometry\": false\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "start",
+              "value": "Chicago, IL",
+              "type": "text"
+            },
+            {
+              "key": "finish",
+              "value": "Houston, TX",
+              "type": "text"
+            },
+            {
+              "key": "include_geometry",
+              "value": "false",
+              "type": "text"
             }
-          }
+          ]
         }
       },
       "event": [
@@ -115,12 +121,7 @@
       "name": "3. Seattle to Miami with coordinates",
       "request": {
         "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
+        "header": [],
         "url": {
           "raw": "{{base_url}}/api/route/",
           "host": [
@@ -131,15 +132,21 @@
             "route"
           ]
         },
-        "description": "",
+        "description": " Body sent as x-www-form-urlencoded; raw JSON works too.",
         "body": {
-          "mode": "raw",
-          "raw": "{\n  \"start\": \"47.6062,-122.3321\",\n  \"finish\": \"25.7617,-80.1918\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "start",
+              "value": "47.6062,-122.3321",
+              "type": "text"
+            },
+            {
+              "key": "finish",
+              "value": "25.7617,-80.1918",
+              "type": "text"
             }
-          }
+          ]
         }
       },
       "event": [
