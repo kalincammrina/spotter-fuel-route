@@ -34,6 +34,7 @@ Run the tests with `python manage.py test fuelroute`.
 
 In Postman, choose Import and pick `postman/spotter-fuel-route.postman_collection.json`, or
 `postman/spotter-fuel-route.openapi.yaml` if your Postman version won't import the collection.
+To test a deployed copy, change the collection's `base_url` variable to the server's address.
 
 ## API
 
@@ -118,7 +119,7 @@ A short JSON description of the endpoints.
 2. **Start and finish are geocoded offline too** when given as `City, ST` or `lat,lng`. Anything
    else falls back to the free Nominatim geocoder (one call, cached).
 3. **One OSRM call** (`router.project-osrm.org`, free, no key) returns distance, duration and the
-   full route line. Routes are cached for 24 hours.
+   full route line. Routes are cached for 24 hours in a file cache that all server workers share.
 4. **Stations near the route.** Stations sit in an in-memory 0.25° grid. The route is resampled to
    one point per mile, and only stations in nearby grid cells are compared with nearby route
    points, so this takes a few milliseconds even for a 50,000-point route. Each station gets a mile
