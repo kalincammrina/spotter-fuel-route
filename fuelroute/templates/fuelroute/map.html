@@ -42,8 +42,8 @@
 <script>
   var plan = JSON.parse(document.getElementById("plan").textContent);
   var map = L.map("map");
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+    maxZoom: 19, attribution: "&copy; OpenStreetMap contributors &copy; CARTO"
   }).addTo(map);
   var line = plan.route.geometry.coordinates.map(function (p) { return [p[1], p[0]]; });
   var route = L.polyline(line, { color: "#2563eb", weight: 5 }).addTo(map);

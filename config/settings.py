@@ -70,6 +70,10 @@ DATABASES = {
 # Routes and geocoding results are cached so repeat requests (and the map page)
 # do not call the external APIs again. A file cache is shared by all gunicorn
 # workers on the machine; set CACHE_DIR to move it.
+# Send our origin as the Referer to map tile servers; their usage policies require it
+# (Django's default "same-origin" sends none, which gets tiles blocked).
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",

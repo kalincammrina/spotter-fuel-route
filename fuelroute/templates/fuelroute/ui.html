@@ -139,8 +139,8 @@
     if (map) { map.remove(); map = null; }
     if (!window.L) { $("map").textContent = "The map library could not load."; return; }
     map = L.map("map");
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap contributors &copy; CARTO"}).addTo(map);
     const line = d.route.geometry.coordinates.map((p) => [p[1], p[0]]);
     const route = L.polyline(line, {color: "#1d2bd8", weight: 5}).addTo(map);
     map.fitBounds(route.getBounds(), {padding: [30, 30]});
