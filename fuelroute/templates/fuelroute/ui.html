@@ -73,6 +73,21 @@
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+  // OpenStreetMap tiles, switching to Esri's street map if OSM tiles fail to load.
+  function addBaseTiles(map) {
+    const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19, attribution: "&copy; OpenStreetMap contributors"});
+    let errors = 0;
+    osm.on("tileerror", () => {
+      if (++errors !== 3) return;
+      map.removeLayer(osm);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19, attribution: "Tiles &copy; Esri, &copy; OpenStreetMap contributors"}).addTo(map);
+    });
+    osm.addTo(map);
+  }
+</script>
+<script>
 {
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -139,8 +154,7 @@
     if (map) { map.remove(); map = null; }
     if (!window.L) { $("map").textContent = "The map library could not load."; return; }
     map = L.map("map");
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      maxZoom: 19, attribution: "&copy; OpenStreetMap contributors &copy; CARTO"}).addTo(map);
+    addBaseTiles(map);
     const line = d.route.geometry.coordinates.map((p) => [p[1], p[0]]);
     const route = L.polyline(line, {color: "#1d2bd8", weight: 5}).addTo(map);
     map.fitBounds(route.getBounds(), {padding: [30, 30]});
