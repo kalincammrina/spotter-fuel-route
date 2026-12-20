@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ result.start.label }} to {{ result.finish.label }} - fuel plan</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+    #wrap { display: flex; height: 100%; }
+    #map { flex: 1; }
+    #panel { width: 340px; overflow-y: auto; padding: 16px; box-sizing: border-box; border-left: 1px solid #ddd; }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    .total { font-size: 22px; font-weight: 600; margin: 8px 0; }
+    .stop { padding: 8px 0; border-top: 1px solid #eee; font-size: 14px; }
+    .muted { color: #666; font-size: 13px; }
+    @media (max-width: 700px) { #wrap { flex-direction: column; } #panel { width: 100%; height: 40%; } }
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <div id="map"></div>
+  <div id="panel">
+    <h1>{{ result.start.label }} &rarr; {{ result.finish.label }}</h1>
+    <div class="muted">{{ result.route.distance_miles }} miles, {{ result.route.duration_hours }} h driving</div>
+    <div class="total">${{ result.fuel_summary.total_fuel_cost }} on fuel</div>
+    <div class="muted">{{ result.fuel_summary.number_of_stops }} stop(s), {{ result.fuel_summary.total_gallons_purchased }} gal bought
+      at {{ result.vehicle.mpg }} mpg with a {{ result.vehicle.range_miles }} mile range, starting with a full tank</div>
+    {% for s in result.fuel_stops %}
+    <div class="stop">
+      <b>{{ s.stop }}. {{ s.name }}</b><br>
+      {{ s.address }}, {{ s.city }}, {{ s.state }}<br>
+      Mile {{ s.mile_marker }} &middot; ${{ s.price_per_gallon }}/gal &middot; {{ s.gallons_purchased }} gal &middot; <b>${{ s.cost }}</b>
+    </div>
+    {% empty %}
+    <div class="stop">No fuel stop needed: the trip fits in one tank.</div>
+    {% endfor %}
+  </div>
+</div>
+{{ result|json_script:"plan" }}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  var plan = JSON.parse(document.getElementById("plan").textContent);
+  var map = L.map("map");
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+  var line = plan.route.geometry.coordinates.map(function (p) { return [p[1], p[0]]; });
+  var route = L.polyline(line, { color: "#2563eb", weight: 5 }).addTo(map);
+  map.fitBounds(route.getBounds(), { padding: [30, 30] });
+  function dot(color) {
+    return L.circleMarker([0, 0], { radius: 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 });
+  }
+  dot("#16a34a").setLatLng([plan.start.lat, plan.start.lng]).addTo(map).bindPopup("Start: " + plan.start.label);
+  dot("#dc2626").setLatLng([plan.finish.lat, plan.finish.lng]).addTo(map).bindPopup("Finish: " + plan.finish.label);
+  plan.fuel_stops.forEach(function (s) {
+    var html = "<b>" + s.stop + ". " + s.name + "</b><br>" + s.city + ", " + s.state +
+      "<br>$" + s.price_per_gallon + "/gal, " + s.gallons_purchased + " gal, $" + s.cost;
+    L.marker([s.route_point.lat, s.route_point.lng]).addTo(map).bindPopup(html);
+  });
+</script>
+</body>
+</html>
