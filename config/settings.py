@@ -1,6 +1,7 @@
 """Django settings for the Spotter fuel-route API."""
 
 import os
+import tempfile
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -67,12 +68,14 @@ DATABASES = {
 }
 
 # Routes and geocoding results are cached so repeat requests (and the map page)
-# do not call the external APIs again.
+# do not call the external APIs again. A file cache is shared by all gunicorn
+# workers on the machine; set CACHE_DIR to move it.
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "fuelroute",
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": os.environ.get("CACHE_DIR", str(Path(tempfile.gettempdir()) / "fuelroute-cache")),
         "TIMEOUT": 60 * 60 * 24,
+        "OPTIONS": {"MAX_ENTRIES": 2000},
     }
 }
 
