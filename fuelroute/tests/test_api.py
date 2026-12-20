@@ -162,3 +162,55 @@ class PostBodyFormatTests(DataTestCase):
         r = self.post("/api/route/", "{start: Dallas}", content_type="application/json")
         self.assertEqual(r.status_code, 400)
         self.assertIn("form fields", r.json()["error"])
+
+
+STATE_CAPITALS = (
+    "Montgomery AL|Juneau AK|Phoenix AZ|Little Rock AR|Sacramento CA|Denver CO|Hartford CT|Dover DE|"
+    "Tallahassee FL|Atlanta GA|Honolulu HI|Boise ID|Springfield IL|Indianapolis IN|Des Moines IA|Topeka KS|"
+    "Frankfort KY|Baton Rouge LA|Augusta ME|Annapolis MD|Boston MA|Lansing MI|Saint Paul MN|Jackson MS|"
+    "Jefferson City MO|Helena MT|Lincoln NE|Carson City NV|Concord NH|Trenton NJ|Santa Fe NM|Albany NY|"
+    "Raleigh NC|Bismarck ND|Columbus OH|Oklahoma City OK|Salem OR|Harrisburg PA|Providence RI|Columbia SC|"
+    "Pierre SD|Nashville TN|Austin TX|Salt Lake City UT|Montpelier VT|Richmond VA|Olympia WA|Charleston WV|"
+    "Madison WI|Cheyenne WY|Washington DC"
+)
+
+
+class EveryStateTests(DataTestCase):
+    def test_every_state_capital_geocodes_offline(self):
+        for item in STATE_CAPITALS.split("|"):
+            city, state = item.rsplit(" ", 1)
+            loc = geocode(f"{city}, {state}")
+            self.assertEqual(loc.source, "city_db", item)
+
+    def test_thin_coverage_gets_estimated_stops(self):
+        # California has only a handful of stations in the price file.
+        route = fake_route([("San Diego", "CA"), ("Redding", "CA")], road_factor=1.2)
+        with mock.patch.object(routing, "fetch_osrm_route", return_value=route):
+            r = self.client.get("/api/route/", {"start": "San Diego, CA", "finish": "Redding, CA"})
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        data = r.json()
+        self.assertGreaterEqual(data["fuel_summary"]["estimated_stops"], 1)
+        self.assertTrue(data["warnings"])
+        marks = [0] + [s["mile_marker"] for s in data["fuel_stops"]] + [data["route"]["distance_miles"]]
+        self.assertTrue(all(b - a <= 500.5 for a, b in zip(marks, marks[1:])), marks)
+
+    def test_all_state_capital_pairs_plan(self):
+        import itertools
+        caps = [tuple(x.rsplit(" ", 1)) for x in STATE_CAPITALS.split("|")]
+        conus = [c for c in caps if c[1] not in ("AK", "HI")]
+        for a, b in itertools.combinations(conus, 2):
+            route = fake_route([a, b], step_miles=1.0, road_factor=1.2)
+            cache.clear()
+            with mock.patch.object(routing, "fetch_osrm_route", return_value=route):
+                r = self.client.get("/api/route/", {"start": f"{a[0]}, {a[1]}", "finish": f"{b[0]}, {b[1]}",
+                                                    "include_geometry": "false"})
+            self.assertEqual(r.status_code, 200, (a, b, r.content[:200]))
+
+
+class UiTests(DataTestCase):
+    def test_planner_page(self):
+        r = self.client.get("/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Fuel route planner")
+        self.assertContains(r, "/api/route/")
+        self.assertEqual(self.client.get("/api/").json()["service"], "Spotter fuel route API")

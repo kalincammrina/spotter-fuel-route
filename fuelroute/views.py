@@ -102,6 +102,27 @@ def route_map_view(request):
     return render(request, "fuelroute/map.html", {"result": result})
 
 
+EXAMPLE_CITIES = [
+    "Albuquerque, NM", "Amarillo, TX", "Atlanta, GA", "Austin, TX", "Baltimore, MD", "Billings, MT",
+    "Birmingham, AL", "Boise, ID", "Boston, MA", "Charlotte, NC", "Chicago, IL", "Cincinnati, OH",
+    "Cleveland, OH", "Dallas, TX", "Denver, CO", "Des Moines, IA", "Detroit, MI", "El Paso, TX",
+    "Fargo, ND", "Houston, TX", "Indianapolis, IN", "Jacksonville, FL", "Kansas City, MO",
+    "Las Vegas, NV", "Little Rock, AR", "Los Angeles, CA", "Louisville, KY", "Memphis, TN", "Miami, FL",
+    "Milwaukee, WI", "Minneapolis, MN", "Nashville, TN", "New Orleans, LA", "New York, NY",
+    "Oklahoma City, OK", "Omaha, NE", "Orlando, FL", "Philadelphia, PA", "Phoenix, AZ", "Pittsburgh, PA",
+    "Portland, OR", "Portland, ME", "Redding, CA", "Reno, NV", "Richmond, VA", "Sacramento, CA",
+    "Salt Lake City, UT", "San Antonio, TX", "San Diego, CA", "San Francisco, CA", "Seattle, WA",
+    "Sioux Falls, SD", "Spokane, WA", "St. Louis, MO", "Tampa, FL", "Tucson, AZ", "Tulsa, OK",
+    "Washington, DC", "Wichita, KS",
+]
+
+
+@require_GET
+def ui_view(request):
+    """A small planner page that calls the JSON API from the browser."""
+    return render(request, "fuelroute/ui.html", {"cities": EXAMPLE_CITIES})
+
+
 @require_GET
 def index_view(request):
     return JsonResponse({
@@ -110,6 +131,7 @@ def index_view(request):
             "GET|POST /api/route/": "JSON plan. Params: start, finish, "
                                     "corridor_miles (optional), include_geometry (optional)",
             "GET /api/route/map/": "Same plan drawn on an HTML map",
+            "GET /": "Planner page: type a start and finish in the browser",
             "GET /health/": "Health check",
         },
         "example": request.build_absolute_uri(

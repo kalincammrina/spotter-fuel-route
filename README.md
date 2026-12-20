@@ -25,6 +25,7 @@ python manage.py runserver
 Then open:
 
 ```
+http://127.0.0.1:8000/                     planner page: type a start and finish, see stops, cost and map
 http://127.0.0.1:8000/api/route/?start=Los Angeles, CA&finish=New York, NY
 http://127.0.0.1:8000/api/route/map/?start=Los Angeles, CA&finish=New York, NY
 ```
@@ -86,7 +87,7 @@ Response (trimmed):
 The numbers above show the shape only; real values depend on the route OSRM returns.
 
 Errors come back as `{"error": "..."}` with `400` (bad input or outside the USA), `404` (place
-not found), `422` (no route, or no station close enough to cover a gap) or `502` (routing service down).
+not found), `422` (no drivable route, for example Hawaii to the mainland) or `502` (routing service down).
 
 ### `GET /api/route/map/`
 
@@ -94,6 +95,15 @@ Same parameters. Returns an HTML page (Leaflet + OpenStreetMap tiles) with the r
 finish, every fuel stop and a cost summary. It reuses the cached route, so opening the map right
 after the JSON request makes no extra routing call. In Postman, open the `map_url` and use the
 **Preview** tab.
+
+### `GET /`
+
+A planner page for people rather than API clients: type a start and finish (or pick an example),
+and it calls `/api/route/` from the browser and shows the totals, an OpenStreetMap map and the stops.
+
+### `GET /api/`
+
+A short JSON description of the endpoints.
 
 ### `GET /health/`
 
@@ -118,7 +128,12 @@ after the JSON request makes no extra routing call. In Postman, open the `map_ur
    the finish is within one tank, buy just enough to finish; otherwise fill up and go to the
    cheapest station in reach. A randomised test checks it against an exact dynamic program.
 6. If a gap is longer than 500 miles with the default corridor, the search widens to 25 and then 50
-   miles before giving up. This needs no extra API calls.
+   miles. This needs no extra API calls.
+7. **Every state.** The price file is thin in a few places (California has 8 stations, Rhode Island 2)
+   and has none in Alaska, Hawaii or DC. Where listed stations are still more than one tank apart, the
+   plan adds a stop marked `"estimated": true`, priced at the average listed price nearby, and explains
+   it in `warnings`. So every drivable US trip gets a complete plan. A test plans a trip between every
+   pair of the 48 contiguous state capitals plus DC (1,176 trips) and checks every one.
 
 ## Assumptions
 
@@ -131,9 +146,25 @@ after the JSON request makes no extra routing call. In Postman, open the `map_ur
 - Routing uses OSRM's public demo server (car profile). For production, point `OSRM_BASE_URL` at
   your own OSRM instance. The public server has a fair-use limit and no uptime promise.
 
+## Deploying
+
+The repo is ready for [Render](https://render.com) (free plan works) and similar hosts:
+
+- `render.yaml`: in Render choose **New > Blueprint** and pick this repo. It runs `build.sh` (install,
+  migrate, load stations), starts `gunicorn`, checks `/health/`, sets `DJANGO_DEBUG=false` and generates
+  `DJANGO_SECRET_KEY`. Render's hostname is added to `ALLOWED_HOSTS` automatically.
+- `Procfile` and `.python-version` cover hosts that use those instead.
+- With `DJANGO_DEBUG=false` the app refuses to start without `DJANGO_SECRET_KEY`, and
+  `python manage.py check --deploy` passes.
+
+The station database is rebuilt on every deploy from the files in `data/`, so the server needs no
+separate database. The public OSRM server has a fair-use limit, which is fine for a demo; for real
+traffic, run your own OSRM and set `OSRM_BASE_URL`.
+
 ## Configuration
 
-Environment variables: `DJANGO_SECRET_KEY`, `DJANGO_DEBUG`, `DJANGO_ALLOWED_HOSTS`, `OSRM_BASE_URL`,
+Environment variables: `DJANGO_SECRET_KEY` (required when `DJANGO_DEBUG` is `false`), `DJANGO_DEBUG`,
+`DJANGO_ALLOWED_HOSTS`, `OSRM_BASE_URL`,
 `NOMINATIM_URL`, `GEOCODER_FALLBACK` (`false` to accept only `City, ST` and `lat,lng`),
 `HTTP_TIMEOUT_SECONDS`. Vehicle range, mpg and corridor defaults are in `FUEL_ROUTE` in
 `config/settings.py`.
@@ -150,10 +181,11 @@ fuelroute/
   services/stations.py           in-memory grid index, stations along a route
   services/optimizer.py          cheapest fuel plan
   services/trip.py               ties it together, builds the response
-  views.py, urls.py, templates/  JSON API and map page
+  views.py, urls.py, templates/  JSON API, map page and planner page
   tests/                         optimizer, geocoding and API tests (OSRM mocked)
 postman/                         Postman collection and OpenAPI file (either imports into Postman)
 data/                            price file and US city list
+render.yaml, build.sh, Procfile deployment files
 ```
 
 ## Data credits

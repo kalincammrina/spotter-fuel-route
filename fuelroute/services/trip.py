@@ -11,11 +11,37 @@ from .geo import cumulative_miles, decimate
 from .geocoding import geocode
 from .optimizer import UnreachableError, plan_fuel_stops
 from .routing import get_route
-from .stations import get_station_index
+from .stations import RouteStation, get_station_index
 
 
 class TripError(Exception):
     status = 422
+
+
+def _fill_gaps(candidates, total_miles, range_miles, lats, lngs, cum, fallback_price):
+    """Insert estimated stops wherever listed stations are more than one tank apart."""
+    prices = [c.station["price"] for c in candidates]
+    price = float(np.mean(prices)) if prices else fallback_price
+    spacing = 0.9 * range_miles  # leave a 10% reserve before the estimated stop
+    out, warnings, prev = [], [], 0.0
+    for nxt in [c.mile for c in candidates] + [total_miles]:
+        if nxt - prev > range_miles:
+            warnings.append(
+                f"No station from the price list within reach between mile {prev:.0f} and mile {nxt:.0f}. "
+                f"Stops marked estimated use the average listed price nearby (${price:.3f}/gal)."
+            )
+            pos = prev
+            while nxt - pos > range_miles:
+                pos += spacing
+                lat, lng = float(np.interp(pos, cum, lats)), float(np.interp(pos, cum, lngs))
+                out.append(RouteStation(
+                    station={"opis_id": None, "name": "Unlisted station (estimated price)", "address": "",
+                             "city": "", "state": "", "price": price, "retail_price": f"{price:.3f}",
+                             "latitude": lat, "longitude": lng, "estimated": True},
+                    mile=pos, off_route_miles=0.0, route_point=(lat, lng)))
+        prev = max(prev, nxt)
+    merged = sorted(list(candidates) + out, key=lambda r: (r.mile, r.station["price"]))
+    return merged, warnings
 
 
 def _money(x):
@@ -42,21 +68,27 @@ def plan_trip(start_query, finish_query, corridor_miles=None, include_geometry=T
     cum = cum * scale
 
     index = get_station_index()
+    range_miles, mpg = cfg["VEHICLE_RANGE_MILES"], cfg["VEHICLE_MPG"]
     requested = corridor_miles or cfg["DEFAULT_CORRIDOR_MILES"]
     corridors = [requested] + [c for c in cfg["CORRIDOR_FALLBACKS_MILES"] if c > requested]
     plan = candidates = used_corridor = None
-    last_error = None
+    warnings = []
     for corridor in corridors:
         candidates = index.along_route(lats, lngs, corridor, cum=cum)
         try:
-            plan = plan_fuel_stops(candidates, route.distance_miles,
-                                   range_miles=cfg["VEHICLE_RANGE_MILES"], mpg=cfg["VEHICLE_MPG"])
+            plan = plan_fuel_stops(candidates, route.distance_miles, range_miles=range_miles, mpg=mpg)
             used_corridor = corridor
             break
-        except UnreachableError as exc:
-            last_error = exc
+        except UnreachableError:
+            continue
     if plan is None:
-        raise TripError(f"{last_error}. The price list has no station close enough to this route.")
+        # Some stretches have no station from the price list at all (the file is
+        # thin in a few states, e.g. California, and has none in Alaska or Hawaii).
+        # Add estimated stops in those gaps so the trip still gets a full plan.
+        used_corridor = corridors[-1]
+        candidates, warnings = _fill_gaps(candidates, route.distance_miles, range_miles,
+                                          lats, lngs, cum, index.mean_price)
+        plan = plan_fuel_stops(candidates, route.distance_miles, range_miles=range_miles, mpg=mpg)
     t_plan = time.perf_counter()
 
     mpg = cfg["VEHICLE_MPG"]
@@ -80,6 +112,7 @@ def plan_trip(start_query, finish_query, corridor_miles=None, include_geometry=T
             "route_point": {"lat": round(s.candidate.route_point[0], 6),
                             "lng": round(s.candidate.route_point[1], 6)},
             "distance_from_route_miles": round(s.candidate.off_route_miles, 1),
+            "estimated": bool(st.get("estimated")),
         })
 
     result = {
@@ -100,7 +133,9 @@ def plan_trip(start_query, finish_query, corridor_miles=None, include_geometry=T
             "fuel_used_for_trip_gallons": round(route.distance_miles / mpg, 2),
             "stations_considered": len(candidates),
             "corridor_miles": used_corridor,
+            "estimated_stops": sum(1 for x in stops if x["estimated"]),
         },
+        "warnings": warnings,
         "fuel_stops": stops,
     }
     if request is not None:

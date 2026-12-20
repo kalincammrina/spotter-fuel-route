@@ -24,6 +24,8 @@ and the total fuel cost at 10 miles per gallon."
    markers and the summary panel.
 4. **Request 2, Chicago to Houston as a POST.** "POST takes a form body or raw JSON, whichever the client sends."
 5. **Request 7 or 8.** "Bad input gets a clear 400."
+6. Optional: open `http://127.0.0.1:8000/` in the browser. "There's also a small planner page on top of
+   the same API, for people who aren't using Postman."
 
 ## 1:40 to 4:00, code overview
 
@@ -48,5 +50,5 @@ and the total fuel cost at 10 miles per gallon."
 ## 4:00 to 4:30, wrap up
 
 "Assumptions: the truck starts with a full tank, stations are placed at their city centre, and the
-search corridor widens automatically if there's a gap. There are 19 tests, with OSRM mocked. Thanks
+search corridor widens automatically if there's a gap. There are 23 tests, including one that plans a trip between every pair of state capitals, with OSRM mocked. Thanks
 for watching."

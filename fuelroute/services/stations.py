@@ -39,6 +39,10 @@ class StationIndex:
     def _cell(lat, lng):
         return (math.floor(lat / CELL_DEG), math.floor(lng / CELL_DEG))
 
+    @property
+    def mean_price(self):
+        return float(np.mean([s["price"] for s in self.stations])) if self.stations else 3.5
+
     def __len__(self):
         return len(self.stations)
 

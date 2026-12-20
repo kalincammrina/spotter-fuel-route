@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuel route planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root { color-scheme: light dark; --bg: light-dark(#ffffff, #0d0e18); --ink: light-dark(#14110f, #ecebf2);
+      --mut: light-dark(#5d6270, #9aa0b4); --line: light-dark(#d9dce3, #2a2d3d); --acc: light-dark(#1d2bd8, #8c96ff);
+      --soft: light-dark(#eef0ff, #1a1d33); --bad: light-dark(#b3261e, #ff8a80); --warn: light-dark(#8a5a00, #ffcf70); }
+    * { box-sizing: border-box; min-width: 0; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 Inter, system-ui, sans-serif; }
+    main { max-width: 1240px; margin: 0 auto; padding: 24px 18px 60px; }
+    h1, h2 { font-family: Spectral, Georgia, serif; font-weight: 500; line-height: 1.05; margin: 0; }
+    h1 { font-size: clamp(32px, 5vw, 48px); }
+    h2 { font-size: 24px; margin: 28px 0 10px; }
+    .lede { color: var(--mut); margin: 8px 0 18px; max-width: 70ch; }
+    form { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: 12px; align-items: end;
+      background: var(--soft); padding: 16px; border-radius: 8px; }
+    @media (max-width: 700px) { form { grid-template-columns: minmax(0,1fr); } }
+    label { font-size: 13px; color: var(--mut); display: block; margin-bottom: 4px; }
+    input { width: 100%; font: 16px Inter, sans-serif; min-height: 44px; padding: 0 12px; border: 1px solid var(--line);
+      border-radius: 6px; background: var(--bg); color: var(--ink); }
+    button { font: 600 15px Inter, sans-serif; min-height: 44px; padding: 0 22px; border-radius: 6px; cursor: pointer;
+      border: 1px solid var(--acc); background: var(--acc); color: #fff; }
+    button[disabled] { opacity: .6; cursor: progress; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .chips button { background: var(--bg); color: var(--acc); font-weight: 400; min-height: 36px; padding: 0 12px; }
+    input:focus-visible, button:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+    .msg { margin-top: 18px; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--line); }
+    .msg.error { border-color: var(--bad); color: var(--bad); }
+    .msg.warn { border-color: var(--warn); color: var(--warn); font-size: 14px; }
+    .figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; background: var(--line);
+      border: 1px solid var(--line); margin-top: 20px; }
+    .figs div { background: var(--bg); padding: 12px 14px; }
+    .figs b { display: block; font: 500 30px/1.1 Spectral, Georgia, serif; }
+    .figs b.acc { color: var(--acc); }
+    .figs span { font-size: 13px; color: var(--mut); }
+    #map { height: 460px; border-radius: 6px; margin-top: 16px; border: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 13px; color: var(--mut); font-weight: 600; }
+    td:nth-child(n+3), th:nth-child(n+3) { text-align: right; white-space: nowrap; }
+    .sub { color: var(--mut); font-size: 13px; }
+    .scroll { overflow-x: auto; }
+    .pin { width: 26px; height: 26px; border-radius: 50%; background: var(--bg); border: 3px solid var(--acc);
+      color: var(--acc); font: 600 12px/20px Inter, sans-serif; text-align: center; }
+    .pin.est { border-style: dashed; }
+    footer { margin-top: 30px; font-size: 13px; color: var(--mut); }
+    a { color: var(--acc); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Fuel route planner</h1>
+  <p class="lede">Enter a start and a finish anywhere in the USA. The planner finds the route and the cheapest places to
+    fuel up for a truck with a 500 mile range at 10 miles per gallon, starting with a full tank.</p>
+
+  <form id="plan">
+    <div><label for="start">Start</label><input id="start" name="start" list="cities" placeholder="City, ST or lat,lng" required value="Los Angeles, CA"></div>
+    <div><label for="finish">Finish</label><input id="finish" name="finish" list="cities" placeholder="City, ST or lat,lng" required value="New York, NY"></div>
+    <button id="go" type="submit">Plan route</button>
+  </form>
+  <div class="chips" id="examples"></div>
+  <datalist id="cities">{% for c in cities %}<option value="{{ c }}">{% endfor %}</datalist>
+
+  <div id="out"></div>
+
+  <footer>Also available as JSON at <a href="{% url 'route' %}">/api/route/</a>. Route data &copy; OpenStreetMap contributors via OSRM.</footer>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const money = (v) => "$" + Number(v).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const EXAMPLES = [["Los Angeles, CA", "New York, NY"], ["Chicago, IL", "Houston, TX"], ["Seattle, WA", "Miami, FL"],
+                    ["San Diego, CA", "Redding, CA"], ["Denver, CO", "Phoenix, AZ"], ["Dallas, TX", "Austin, TX"]];
+  let map = null;
+
+  $("examples").innerHTML = EXAMPLES.map(([a, b], i) =>
+    `<button type="button" data-i="${i}">${esc(a)} to ${esc(b)}</button>`).join("");
+  $("examples").addEventListener("click", (e) => {
+    const i = e.target.dataset.i;
+    if (i === undefined) return;
+    $("start").value = EXAMPLES[i][0];
+    $("finish").value = EXAMPLES[i][1];
+    plan();
+  });
+  $("plan").addEventListener("submit", (e) => { e.preventDefault(); plan(); });
+
+  async function plan() {
+    const params = new URLSearchParams({start: $("start").value.trim(), finish: $("finish").value.trim()});
+    $("go").disabled = true;
+    $("go").textContent = "Planning…";
+    $("out").innerHTML = "";
+    try {
+      const resp = await fetch("{% url 'route' %}?" + params.toString(), {headers: {Accept: "application/json"}});
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || ("Request failed with status " + resp.status));
+      show(data, params);
+    } catch (err) {
+      $("out").innerHTML = `<div class="msg error">${esc(err.message)}</div>`;
+    } finally {
+      $("go").disabled = false;
+      $("go").textContent = "Plan route";
+    }
+  }
+
+  function show(d, params) {
+    const f = d.fuel_summary, m = d.meta;
+    const rows = d.fuel_stops.map((s) =>
+      `<tr><td>${s.stop}</td><td>${esc(s.name)}<br><span class="sub">${s.estimated ? "No listed station here: estimated price"
+        : esc(s.address) + ", " + esc(s.city) + ", " + esc(s.state)}</span></td>` +
+      `<td>${s.mile_marker.toFixed(0)}</td><td>$${s.price_per_gallon.toFixed(3)}</td>` +
+      `<td>${s.gallons_purchased.toFixed(1)}</td><td>${money(s.cost)}</td></tr>`).join("");
+    $("out").innerHTML =
+      (d.warnings || []).map((w) => `<div class="msg warn">${esc(w)}</div>`).join("") +
+      `<div class="figs">
+        <div><b>${d.route.distance_miles.toLocaleString("en-US")}</b><span>miles, ${d.route.duration_hours} h driving</span></div>
+        <div><b>${f.number_of_stops}</b><span>fuel stops</span></div>
+        <div><b class="acc">${money(f.total_fuel_cost)}</b><span>total fuel cost</span></div>
+        <div><b>${f.total_gallons_purchased.toFixed(1)}</b><span>gallons bought</span></div>
+        <div><b>${f.average_price_paid == null ? "n/a" : "$" + f.average_price_paid.toFixed(3)}</b><span>average price paid</span></div>
+        <div><b>${m.timing_ms.total} ms</b><span>${m.routing_api_calls} routing call${m.routing_api_calls === 1 ? "" : "s"}${m.route_from_cache ? ", cached" : ""}</span></div>
+      </div>
+      <div id="map" role="img" aria-label="Map of the route and fuel stops"></div>
+      ${d.fuel_stops.length ? `<h2>Where to fuel up</h2><div class="scroll"><table><thead><tr><th>Stop</th><th>Station</th>
+        <th>Mile</th><th>Price</th><th>Gallons</th><th>Cost</th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<p class="msg">No fuel stop needed: the trip fits in the starting tank.</p>`}
+      <p class="sub"><a href="{% url 'route' %}?${esc(params.toString())}">See this plan as JSON</a></p>`;
+    drawMap(d);
+  }
+
+  function drawMap(d) {
+    if (map) { map.remove(); map = null; }
+    if (!window.L) { $("map").textContent = "The map library could not load."; return; }
+    map = L.map("map");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18, attribution: "&copy; OpenStreetMap contributors"}).addTo(map);
+    const line = d.route.geometry.coordinates.map((p) => [p[1], p[0]]);
+    const route = L.polyline(line, {color: "#1d2bd8", weight: 5}).addTo(map);
+    map.fitBounds(route.getBounds(), {padding: [30, 30]});
+    const end = (lat, lng, color, label) => L.circleMarker([lat, lng], {radius: 9, color: "#fff", weight: 3,
+      fillColor: color, fillOpacity: 1}).addTo(map).bindPopup(esc(label));
+    end(d.start.lat, d.start.lng, "#178a4c", "Start: " + d.start.label);
+    end(d.finish.lat, d.finish.lng, "#c62828", "Finish: " + d.finish.label);
+    d.fuel_stops.forEach((s) => {
+      const icon = L.divIcon({className: "", iconSize: [26, 26], iconAnchor: [13, 13],
+        html: `<div class="pin${s.estimated ? " est" : ""}">${s.stop}</div>`});
+      L.marker([s.route_point.lat, s.route_point.lng], {icon}).addTo(map).bindPopup(
+        `<b>${s.stop}. ${esc(s.name)}</b><br>${s.estimated ? "Estimated price" : esc(s.city) + ", " + esc(s.state)}` +
+        `<br>$${s.price_per_gallon.toFixed(3)}/gal, ${s.gallons_purchased.toFixed(1)} gal, ${money(s.cost)}`);
+    });
+  }
+}
+</script>
+</body>
+</html>
