@@ -93,6 +93,9 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 FUEL_ROUTE = {
     # Free, keyless OSRM routing server (OpenStreetMap data).
     "OSRM_BASE_URL": os.environ.get("OSRM_BASE_URL", "https://router.project-osrm.org"),
+    # Free OSRM mirror (FOSSGIS, OpenStreetMap Germany), used only if the first server fails.
+    "OSRM_FALLBACK_URLS": [u for u in os.environ.get(
+        "OSRM_FALLBACK_URLS", "https://routing.openstreetmap.de/routed-car").split(",") if u],
     # Free, keyless Nominatim geocoder, only used when a location is not
     # "City, ST" or "lat,lng" (those are resolved offline).
     "NOMINATIM_URL": os.environ.get(
@@ -110,6 +113,13 @@ FUEL_ROUTE = {
     "MAX_CORRIDOR_MILES": 50.0,
     "MAX_GEOMETRY_POINTS": 1500,
 }
+
+# Some hosts (Render among them) have no IPv6 route out, and the routing server
+# advertises IPv6 too, which fails with "Network is unreachable". Use IPv4.
+if env_bool("FORCE_IPV4", True):
+    import urllib3.util.connection as _urllib3_conn
+
+    _urllib3_conn.HAS_IPV6 = False
 
 LOGGING = {
     "version": 1,

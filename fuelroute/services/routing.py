@@ -41,27 +41,44 @@ def _cache_key(start, finish):
     return "route:%.4f,%.4f;%.4f,%.4f" % (start.lat, start.lng, finish.lat, finish.lng)
 
 
-def fetch_osrm_route(start, finish):
+def _osrm_servers():
     cfg = settings.FUEL_ROUTE
-    url = "%s/route/v1/driving/%.6f,%.6f;%.6f,%.6f" % (
-        cfg["OSRM_BASE_URL"].rstrip("/"), start.lng, start.lat, finish.lng, finish.lat)
-    try:
-        resp = requests.get(
-            url,
-            params={"overview": "full", "geometries": "geojson", "alternatives": "false", "steps": "false"},
-            headers={"User-Agent": cfg["HTTP_USER_AGENT"]},
-            timeout=cfg["HTTP_TIMEOUT_SECONDS"],
-        )
-        data = resp.json()
-    except (requests.RequestException, ValueError) as exc:
-        log.warning("OSRM request failed: %s", exc)
-        raise RoutingError("Routing service is unavailable, please try again")
-    if data.get("code") != "Ok" or not data.get("routes"):
+    servers = [cfg["OSRM_BASE_URL"]] + list(cfg.get("OSRM_FALLBACK_URLS", []))
+    return [u.rstrip("/") for u in servers if u]
+
+
+def fetch_osrm_route(start, finish, stats=None):
+    """One OSRM call; a second, mirror server is tried only if the first can't be reached."""
+    cfg = settings.FUEL_ROUTE
+    last_error = None
+    for i, base in enumerate(_osrm_servers()):
+        url = "%s/route/v1/driving/%.6f,%.6f;%.6f,%.6f" % (base, start.lng, start.lat, finish.lng, finish.lat)
+        if i and stats is not None:  # get_route already counted the first call
+            stats["routing_calls"] = stats.get("routing_calls", 0) + 1
+        try:
+            resp = requests.get(
+                url,
+                params={"overview": "full", "geometries": "geojson", "alternatives": "false", "steps": "false"},
+                headers={"User-Agent": cfg["HTTP_USER_AGENT"]},
+                timeout=cfg["HTTP_TIMEOUT_SECONDS"],
+            )
+            if resp.status_code >= 500 or resp.status_code == 429:
+                raise requests.HTTPError(f"HTTP {resp.status_code}")
+            data = resp.json()
+        except (requests.RequestException, ValueError) as exc:
+            log.warning("OSRM request to %s failed: %s", base, exc)
+            last_error = exc
+            continue
         if data.get("code") in {"NoRoute", "NoSegment"}:
             raise NoRouteFound("No drivable route between these locations")
-        raise RoutingError(f"Routing service error: {data.get('message') or data.get('code')}")
-    r = data["routes"][0]
-    return Route(r["distance"] / METERS_PER_MILE, r["duration"] / 3600.0, r["geometry"]["coordinates"])
+        if data.get("code") != "Ok" or not data.get("routes"):
+            log.warning("OSRM %s answered %s", base, data.get("code"))
+            last_error = data.get("message") or data.get("code")
+            continue
+        r = data["routes"][0]
+        return Route(r["distance"] / METERS_PER_MILE, r["duration"] / 3600.0, r["geometry"]["coordinates"])
+    log.error("All routing servers failed, last error: %s", last_error)
+    raise RoutingError("Routing service is unavailable, please try again")
 
 
 def get_route(start, finish, stats=None):
@@ -73,6 +90,6 @@ def get_route(start, finish, stats=None):
         return route
     if stats is not None:
         stats["routing_calls"] = stats.get("routing_calls", 0) + 1
-    route = fetch_osrm_route(start, finish)
+    route = fetch_osrm_route(start, finish, stats)
     cache.set(key, route)
     return route

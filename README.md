@@ -120,6 +120,8 @@ A short JSON description of the endpoints.
    else falls back to the free Nominatim geocoder (one call, cached).
 3. **One OSRM call** (`router.project-osrm.org`, free, no key) returns distance, duration and the
    full route line. Routes are cached for 24 hours in a file cache that all server workers share.
+   If that server can't be reached, the same request goes once to the free OSRM mirror at
+   `routing.openstreetmap.de`, so a request makes at most two routing calls.
 4. **Stations near the route.** Stations sit in an in-memory 0.25° grid. The route is resampled to
    one point per mile, and only stations in nearby grid cells are compared with nearby route
    points, so this takes a few milliseconds even for a 50,000-point route. Each station gets a mile
@@ -166,6 +168,7 @@ traffic, run your own OSRM and set `OSRM_BASE_URL`.
 
 Environment variables: `DJANGO_SECRET_KEY` (required when `DJANGO_DEBUG` is `false`), `DJANGO_DEBUG`,
 `DJANGO_ALLOWED_HOSTS`, `OSRM_BASE_URL`,
+`OSRM_FALLBACK_URLS` (comma separated), `FORCE_IPV4` (default true, for hosts without IPv6),
 `NOMINATIM_URL`, `GEOCODER_FALLBACK` (`false` to accept only `City, ST` and `lat,lng`),
 `HTTP_TIMEOUT_SECONDS`. Vehicle range, mpg and corridor defaults are in `FUEL_ROUTE` in
 `config/settings.py`.

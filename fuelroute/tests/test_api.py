@@ -214,3 +214,39 @@ class UiTests(DataTestCase):
         self.assertContains(r, "Fuel route planner")
         self.assertContains(r, "/api/route/")
         self.assertEqual(self.client.get("/api/").json()["service"], "Spotter fuel route API")
+
+
+class RoutingFallbackTests(TestCase):
+    def test_mirror_used_when_first_server_unreachable(self):
+        import requests
+        from fuelroute.services.geocoding import Location
+        ok = mock.Mock(status_code=200)
+        ok.json.return_value = {"code": "Ok", "routes": [{"distance": 160934.4, "duration": 3600,
+                                "geometry": {"coordinates": [[-97.0, 32.0], [-97.5, 31.0]]}}]}
+        calls = []
+
+        def fake_get(url, **kw):
+            calls.append(url)
+            if "router.project-osrm.org" in url:
+                raise requests.ConnectionError("Network is unreachable")
+            return ok
+        a, b = Location("a", "a", 32.0, -97.0, "coordinates"), Location("b", "b", 31.0, -97.5, "coordinates")
+        stats = {}
+        with mock.patch("fuelroute.services.routing.requests.get", side_effect=fake_get):
+            cache.clear()
+            route = routing.get_route(a, b, stats)
+        self.assertAlmostEqual(route.distance_miles, 100.0, places=3)
+        self.assertEqual(len(calls), 2)
+        self.assertIn("routing.openstreetmap.de", calls[1])
+        self.assertEqual(stats["routing_calls"], 2)
+
+    def test_no_route_is_not_retried(self):
+        from fuelroute.services.geocoding import Location
+        resp = mock.Mock(status_code=200)
+        resp.json.return_value = {"code": "NoRoute"}
+        a, b = Location("a", "a", 21.3, -157.8, "coordinates"), Location("b", "b", 39.7, -105.0, "coordinates")
+        with mock.patch("fuelroute.services.routing.requests.get", return_value=resp) as g:
+            cache.clear()
+            with self.assertRaises(routing.NoRouteFound):
+                routing.get_route(a, b)
+        self.assertEqual(g.call_count, 1)
