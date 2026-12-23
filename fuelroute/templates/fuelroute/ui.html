@@ -39,31 +39,21 @@
     .figs b { display: block; font: 500 30px/1.1 Spectral, Georgia, serif; }
     .figs b.acc { color: var(--acc); }
     .figs span { font-size: 13px; color: var(--mut); }
-    /* Night-navigation map: free OSM tiles recoloured in CSS, glowing route, fuel badges. */
+    /* Light, airy map: free OSM tiles softened in CSS, pastel route, price heat halos. */
     .mapbox { position: relative; margin-top: 16px; }
-    #map { height: 520px; border-radius: 12px; background: #0b1626; border: 1px solid #1c2c44; }
-    #map .leaflet-tile-pane { filter: grayscale(1) invert(1) brightness(.78) contrast(1.15) sepia(.35) hue-rotate(175deg) saturate(1.6); }
-    #map .leaflet-control-attribution { background: rgba(11,22,38,.75); color: #8fa3bf; }
-    #map .leaflet-control-attribution a { color: #5eead4; }
-    #map .leaflet-bar a { background: #12223a; color: #d7e6ff; border-color: #1c2c44; }
-    .route-glow { filter: blur(5px); }
-    .route-flow { stroke-dasharray: 2 14; animation: flow 1.2s linear infinite; }
-    @keyframes flow { to { stroke-dashoffset: -32; } }
-    @media (prefers-reduced-motion: reduce) { .route-flow { animation: none; } }
-    .fuel { display: flex; align-items: center; gap: 6px; transform: translate(-15px, -15px); white-space: nowrap; }
-    .fuel i { width: 30px; height: 30px; border-radius: 50%; background: #0b1626; border: 2px solid #5eead4; color: #5eead4;
-      font: 600 13px/26px Inter, sans-serif; text-align: center; font-style: normal; box-shadow: 0 0 12px rgba(94,234,212,.6); }
-    .fuel b { background: rgba(11,22,38,.88); color: #e6f1ff; border: 1px solid #1c2c44; border-radius: 6px; padding: 2px 6px;
-      font: 600 12px Inter, sans-serif; }
-    .fuel.best i { border-color: #fbbf24; color: #fbbf24; box-shadow: 0 0 14px rgba(251,191,36,.75); }
-    .fuel.best b { color: #fbbf24; }
-    .fuel.est i { border-style: dashed; }
-    .endpin { transform: translate(-50%, -100%); background: #e6f1ff; color: #0b1626; border-radius: 8px; padding: 3px 8px;
-      font: 600 12px Inter, sans-serif; white-space: nowrap; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
-    .endpin::after { content: ""; position: absolute; left: 50%; bottom: -5px; margin-left: -5px; border: 5px solid transparent; border-bottom: 0; border-top-color: #e6f1ff; }
-    .legend { position: absolute; top: 12px; right: 12px; z-index: 500; background: rgba(11,22,38,.88); color: #d7e6ff;
-      border: 1px solid #1c2c44; border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.7; }
-    .legend span { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 2px solid; }
+    #map { height: 520px; border-radius: 16px; background: #f6f3f6; border: 1px solid #ece6ec; }
+    #map .leaflet-tile-pane { filter: grayscale(1) contrast(.62) brightness(1.13) sepia(.12) hue-rotate(290deg); opacity: .8; }
+    #map .leaflet-control-attribution { background: rgba(255,255,255,.75); color: #8a8190; }
+    #map .leaflet-bar a { color: #6b5f73; }
+    .fuel { width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: #fff; border: 3px solid var(--c);
+      color: #3f3346; font: 600 12px/22px Inter, sans-serif; text-align: center; box-shadow: 0 2px 8px rgba(80,40,90,.18); position: relative; }
+    .fuel.est { border-style: dashed; }
+    .fuel em { position: absolute; left: 50%; bottom: 31px; transform: translateX(-50%); background: #fff; color: #b45309;
+      font: 600 11px Inter, sans-serif; font-style: normal; padding: 1px 7px; border-radius: 999px; white-space: nowrap; box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+    .endpin { transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+    .legend { position: absolute; top: 12px; right: 12px; z-index: 500; background: rgba(255,255,255,.92); color: #3f3346;
+      border-radius: 14px; padding: 10px 14px; font-size: 12px; line-height: 1.8; box-shadow: 0 4px 16px rgba(80,40,90,.12); }
+    .legend span { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
     table { width: 100%; border-collapse: collapse; font-size: 15px; }
     th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { font-size: 13px; color: var(--mut); font-weight: 600; }
@@ -167,8 +157,8 @@
         <div><b>${m.timing_ms.total} ms</b><span>${m.routing_api_calls} routing call${m.routing_api_calls === 1 ? "" : "s"}${m.route_from_cache ? ", cached" : ""}</span></div>
       </div>
       <div class="mapbox"><div id="map" role="img" aria-label="Map of the route and fuel stops"></div>
-        <div class="legend"><span style="border-color:#5eead4"></span>Fuel stop, price per gallon<br>
-          <span style="border-color:#fbbf24"></span>Cheapest stop<br><span style="border-color:#e6f1ff;background:#e6f1ff"></span>Start and finish</div></div>
+        <div class="legend"><span style="background:#34c38f"></span>Cheaper fuel<br><span style="background:#f472b6"></span>Pricier fuel<br>
+          <span style="background:#7c3aed"></span>Start and finish</div></div>
       ${d.fuel_stops.length ? `<h2>Where to fuel up</h2><div class="scroll"><table><thead><tr><th>Stop</th><th>Station</th>
         <th>Mile</th><th>Price</th><th>Gallons</th><th>Cost</th></tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="msg">No fuel stop needed: the trip fits in the starting tank.</p>`}
@@ -182,24 +172,29 @@
     map = L.map("map", {zoomSnap: 0.5});
     addBaseTiles(map);
     const line = d.route.geometry.coordinates.map((p) => [p[1], p[0]]);
-    L.polyline(line, {color: "#5eead4", weight: 12, opacity: .35, className: "route-glow"}).addTo(map);
-    const route = L.polyline(line, {color: "#2dd4bf", weight: 4, opacity: .95}).addTo(map);
-    L.polyline(line, {color: "#ecfeff", weight: 2.5, opacity: .9, className: "route-flow"}).addTo(map);
+    L.polyline(line, {color: "#f9a8d4", weight: 14, opacity: .35}).addTo(map);
+    const route = L.polyline(line, {color: "#db2777", weight: 4, opacity: .9}).addTo(map);
     map.fitBounds(route.getBounds(), {padding: [40, 40]});
-    const label = (lat, lng, text) => L.marker([lat, lng], {icon: L.divIcon({className: "", iconSize: [0, 0],
-      html: `<div class="endpin">${esc(text)}</div>`})}).addTo(map);
-    label(d.start.lat, d.start.lng, "Start: " + d.start.label);
-    label(d.finish.lat, d.finish.lng, "Finish: " + d.finish.label);
-    const cheapest = Math.min(...d.fuel_stops.map((s) => s.price_per_gallon));
+    [[d.start, "Start"], [d.finish, "Finish"]].forEach(([p, word]) =>
+      L.marker([p.lat, p.lng], {icon: L.divIcon({className: "", iconSize: [0, 0],
+        html: '<div class="endpin" style="background:#7c3aed"></div>'})}).addTo(map).bindTooltip(esc(word + ": " + p.label)));
+    const prices = d.fuel_stops.map((s) => s.price_per_gallon);
+    const lo = Math.min(...prices), hi = Math.max(...prices);
+    // Green for the cheaper stops, through to pink for the pricier ones.
+    const tint = (p) => { const t = hi > lo ? (p - lo) / (hi - lo) : 0; return `hsl(${Math.round(155 + 175 * t) % 360}, 70%, 58%)`; };
     d.fuel_stops.forEach((s) => {
-      const cls = "fuel" + (s.price_per_gallon === cheapest ? " best" : "") + (s.estimated ? " est" : "");
+      const at = [s.route_point.lat, s.route_point.lng], c = tint(s.price_per_gallon);
+      [60000, 32000].forEach((r, i) => L.circle(at, {radius: r, stroke: false, fillColor: c, fillOpacity: .1 + i * .08,
+        interactive: false}).addTo(map));
+      const best = s.price_per_gallon === lo ? "<em>Cheapest</em>" : "";
       const icon = L.divIcon({className: "", iconSize: [0, 0],
-        html: `<div class="${cls}"><i>${s.stop}</i><b>$${s.price_per_gallon.toFixed(2)}</b></div>`});
-      L.marker([s.route_point.lat, s.route_point.lng], {icon}).addTo(map).bindPopup(
+        html: `<div class="fuel${s.estimated ? " est" : ""}" style="--c:${c}">${s.stop}${best}</div>`});
+      L.marker(at, {icon}).addTo(map).bindPopup(
         `<b>${s.stop}. ${esc(s.name)}</b><br>${s.estimated ? "Estimated price" : esc(s.city) + ", " + esc(s.state)}` +
         `<br>$${s.price_per_gallon.toFixed(3)}/gal, ${s.gallons_purchased.toFixed(1)} gal, ${money(s.cost)}`);
     });
   }
+
 
 }
 </script>
